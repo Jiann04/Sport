@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sports Scheduler</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Firebase compat SDKs (used by CloudDatabaseManager) -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <script>
+      window.FIREBASE_CONFIG = {
+        apiKey: "AIzaSyDMg3zsSe1xfa5U5S1EzOb_FeOxpmgSvKQ",
+        authDomain: "sport-8da24.firebaseapp.com",
+        projectId: "sport-8da24",
+        storageBucket: "sport-8da24.firebasestorage.app",
+        messagingSenderId: "1007533725513",
+        appId: "1:1007533725513:web:589c12f8e62034b9afec98",
+        measurementId: "G-93FDY14RRT"
+      };
+    </script>
+      
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1><i class="fas fa-dumbbell"></i> Sports Scheduler</h1>
+            <p>Your weekly fitness companion</p>
+        </header>
+
+        <div class="controls">
+            <button id="generateWeek" class="btn btn-primary">
+                <i class="fas fa-calendar-plus"></i> Generate This Week's Schedule
+            </button>
+            <button id="manageActivities" class="btn btn-secondary">
+                <i class="fas fa-cog"></i> Manage Activities
+            </button>
+            <button id="clearData" class="btn btn-secondary">
+                <i class="fas fa-trash"></i> Clear All Data
+            </button>
+            <div class="export-buttons">
+                <button id="exportJSON" class="btn btn-secondary">
+                    <i class="fas fa-download"></i> Export JSON
+                </button>
+                <button id="exportExcel" class="btn btn-secondary">
+                    <i class="fas fa-file-excel"></i> Export Excel
+                </button>
+            </div>
+            <button id="testGenerate" class="btn btn-secondary">
+                <i class="fas fa-chart-bar"></i> Check Report
+            </button>
+        </div>
+
+        <div class="schedule-container">
+            <div class="week-header">
+                <h2 id="weekTitle">Week of [Date]</h2>
+            </div>
+            
+            <div class="schedule-grid" id="scheduleGrid">
+                <!-- Schedule will be populated here -->
+            </div>
+        </div>
+
+        <div class="stats-container">
+            <div class="stat-card">
+                <i class="fas fa-check-circle"></i>
+                <span class="stat-number" id="completedCount">0</span>
+                <span class="stat-label">Completed</span>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-clock"></i>
+                <span class="stat-number" id="remainingCount">0</span>
+                <span class="stat-label">Remaining</span>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-percentage"></i>
+                <span class="stat-number" id="completionRate">0%</span>
+                <span class="stat-label">Progress</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Attendance Modal -->
+    <div id="attendanceModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-users"></i> Mark Attendance</h3>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <p>Select who attended today's activity:</p>
+                <div class="attendance-list" id="attendanceList">
+                    <!-- Attendance checkboxes will be populated here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancelAttendance" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button id="confirmAttendance" class="btn btn-primary">
+                    <i class="fas fa-check"></i> Mark Complete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Attendance Report Modal -->
+    <div id="reportModal" class="modal">
+        <div class="modal-content report-modal">
+            <div class="modal-header">
+                <h3><i class="fas fa-chart-bar"></i> Attendance Report</h3>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <!-- Filter Controls -->
+                <div class="filter-controls">
+                    <div class="filter-section">
+                        <h4><i class="fas fa-filter"></i> Filters</h4>
+                        <div class="filter-row">
+                            <div class="filter-group">
+                                <label for="dateFrom">From Date:</label>
+                                <input type="date" id="dateFrom" class="filter-input">
+                            </div>
+                            <div class="filter-group">
+                                <label for="dateTo">To Date:</label>
+                                <input type="date" id="dateTo" class="filter-input">
+                            </div>
+                        </div>
+                        <div class="filter-row">
+                            <div class="filter-group">
+                                <label for="personFilter">Person:</label>
+                                <select id="personFilter" class="filter-input">
+                                    <option value="">All People</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label for="activityFilter">Activity:</label>
+                                <select id="activityFilter" class="filter-input">
+                                    <option value="">All Activities</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="filter-actions">
+                            <button id="applyFilters" class="btn btn-primary">
+                                <i class="fas fa-search"></i> Apply Filters
+                            </button>
+                            <button id="clearFilters" class="btn btn-secondary">
+                                <i class="fas fa-times"></i> Clear Filters
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Report Content -->
+                <div id="reportContent">
+                    <!-- Report content will be populated here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="closeReport" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Activity Management Modal -->
+    <div id="activityModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-cog"></i> Manage Activities</h3>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="activity-section">
+                    <h4><i class="fas fa-list"></i> Current Activities</h4>
+                    <div id="activityList" class="activity-list">
+                        <!-- Activities will be populated here -->
+                    </div>
+                </div>
+                
+                <div class="activity-section">
+                    <h4><i class="fas fa-plus"></i> Add New Activity</h4>
+                    <div class="add-activity-form">
+                        <input type="text" id="newActivityName" placeholder="Enter activity name" class="form-input">
+                        <button id="addActivity" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> Add Activity
+                        </button>
+                    </div>
+                </div>
+
+                <div class="activity-section">
+                    <h4><i class="fas fa-random"></i> Weekly Random Activities</h4>
+                    <p class="hint">One of these will be used once per week as the 4th sport.</p>
+                    <div id="randomActivityList" class="activity-list">
+                        <!-- Random activities will be populated here -->
+                    </div>
+                    <div class="add-activity-form">
+                        <input type="text" id="newRandomActivityName" placeholder="Enter random activity name" class="form-input">
+                        <button id="addRandomActivity" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> Add Random Activity
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="closeActivity" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Clear Data Confirmation Modal -->
+    <div id="clearDataModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-exclamation-triangle"></i> Clear All Data</h3>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="warning-message">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p>This action will permanently delete all schedule data, completion status, and attendance records. This cannot be undone!</p>
+                </div>
+                <div class="auth-form">
+                    <h4>Enter Admin Credentials</h4>
+                    <div class="form-group">
+                        <label for="adminUsername">Username:</label>
+                        <input type="text" id="adminUsername" class="form-input" placeholder="Enter username">
+                    </div>
+                    <div class="form-group">
+                        <label for="adminPassword">Password:</label>
+                        <input type="password" id="adminPassword" class="form-input" placeholder="Enter password">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancelClear" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button id="confirmClear" class="btn btn-danger">
+                    <i class="fas fa-trash"></i> Clear All Data
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
